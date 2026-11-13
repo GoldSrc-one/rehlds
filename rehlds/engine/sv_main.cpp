@@ -418,6 +418,20 @@ qboolean SV_IsSaveRestoreGame(void)
 	return g_psvs.maxclients == 1 || coop.value != 0.0f;
 }
 
+// coop: the world waits until a human is in the game, so nothing runs (or happens) with nobody to see it
+static qboolean SV_CoopWaiting(void)
+{
+	if (g_psvs.maxclients == 1 || coop.value == 0.0f)
+		return FALSE;
+	for (int i = 0; i < g_psvs.maxclients; i++)
+	{
+		client_t *cl = &g_psvs.clients[i];
+		if (cl->spawned && !cl->fakeclient && !cl->proxy)
+			return FALSE;
+	}
+	return TRUE;
+}
+
 #ifdef _WIN32
 qboolean __declspec(naked) SV_IsPlayerIndex_wrapped(int index)
 {
@@ -1419,7 +1433,7 @@ void SV_WriteSpawn(sizebuf_t *msg)
 	SZ_Clear(&host_client->datagram);
 #endif // REHLDS_FIXES
 
-	if (g_psv.loadgame)
+	if (g_psv.loadgame && !host_client->proxy && (g_psvs.maxclients == 1 || SV_CoopWaiting()))
 		g_psv.paused = FALSE;
 
 	qboolean hasPlayer = FALSE;
@@ -6238,7 +6252,7 @@ void EXT_FUNC SV_ActivateServer_internal(int runPhysics)
 	g_psv.state = ss_active;
 	ContinueLoadingProgressBar("Server", 10, 0.0f);
 
-	if (!runPhysics)
+	if (!runPhysics || SV_CoopWaiting())
 	{
 		host_frametime = 0.001;
 		SV_Physics();
@@ -8143,7 +8157,7 @@ void SV_CheckForRcon(void)
 
 qboolean SV_IsSimulating(void)
 {
-	if (g_psv.paused)
+	if (g_psv.paused || SV_CoopWaiting())
 		return FALSE;
 
 	if (g_psvs.maxclients > 1)

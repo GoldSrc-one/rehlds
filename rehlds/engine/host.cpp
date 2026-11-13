@@ -454,7 +454,7 @@ void SV_DropClient_internal(client_t *cl, qboolean crash, const char *string)
 {
 	// singleplayer/coop: keep the player's state for when they come back, before ClientDisconnect strips the items
 	if (SV_IsSaveRestoreGame() && g_psv.active)
-		SavePlayerState(cl);
+		SavePlayerState(cl, NULL, NULL, NULL);
 
 	int i;
 	unsigned char final[512];

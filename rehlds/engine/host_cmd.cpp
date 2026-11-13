@@ -1376,7 +1376,7 @@ qboolean SaveGameSlot(const char *pSaveName, const char *pSaveComment)
 	SaveExit(pSaveData);
 
 	for (i = 0; i < g_psvs.maxclients; i++)
-		SavePlayerState(&g_psvs.clients[i]);
+		SavePlayerState(&g_psvs.clients[i], NULL, NULL, NULL);
 
 	pSaveData = SaveInit(0);
 
@@ -1723,6 +1723,12 @@ static qboolean SaveWriteGamestateFile(SAVERESTOREDATA *pSaveData, char *name)
 	return TRUE;
 }
 
+// the weapons and items a player carries
+static qboolean IsPlayerFollower(edict_t *pent)
+{
+	return !pent->free && pent->v.movetype == MOVETYPE_FOLLOW && pent->v.aiment && SV_IsPlayerIndex(NUM_FOR_EDICT(pent->v.aiment));
+}
+
 SAVERESTOREDATA *SaveGamestate(void)
 {
 	char name[256];
@@ -1789,14 +1795,11 @@ SAVERESTOREDATA *SaveGamestate(void)
 		pent = &g_psv.edicts[i];
 		pSaveData->currentIndex = i;
 		pSaveData->pTable[i].location = pSaveData->size;
-		if (SV_IsPlayerIndex(i) && !g_psvs.clients[i - 1].active && !g_psvs.clients[i - 1].connected)
+		// players and what they carry are saved in their own .HLP files (SavePlayerState)
+		if (SV_IsPlayerIndex(i) || IsPlayerFollower(pent))
 			continue;
 		if (!pent->free)
-		{
 			gEntityInterface.pfnSave(pent, pSaveData);
-			if (SV_IsPlayerIndex(i))
-				pSaveData->pTable[i].flags |= FENTTABLE_PLAYER;
-		}
 	}
 
 	if (!SaveWriteGamestateFile(pSaveData, name))
@@ -2138,7 +2141,7 @@ int EntityInSolid(edict_t *pent)
 	return (SV_PointContents(point) == CONTENTS_SOLID);
 }
 
-int CreateEntityList(SAVERESTOREDATA *pSaveData, int levelMask)
+int CreateEntityList(SAVERESTOREDATA *pSaveData, int levelMask, edict_t *pPlayer)
 {
 	int i;
 	int movedCount = 0;
@@ -2160,9 +2163,23 @@ int CreateEntityList(SAVERESTOREDATA *pSaveData, int levelMask)
 			{
 				if (SV_IsPlayerIndex(pEntInfo->id))
 				{
-					pent = EDICT_NUM(pEntInfo->id);
+					pent = pPlayer ? pPlayer : EDICT_NUM(pEntInfo->id);
 					if (active)
+					{
 						EntityInit(pent, pEntInfo->classname);
+						//the game has rejected the entity
+						if (!pent->pvPrivateData)
+						{
+							pent = NULL;
+							//drop the rest of the player save
+							if (pPlayer)
+							{
+								for (; i < pSaveData->tableCount; i++)
+									pSaveData->pTable[i].pent = NULL;
+								return 0;
+							}
+						}
+					}
 				}
 			}
 			else if (active)
@@ -2255,9 +2272,6 @@ void LoadAdjacentEntities(const char *pOldLevel, const char *pLandmarkName)
 			pSaveData->vecLandmarkOffset[1] = landmarkOrigin[1] - pSaveData->vecLandmarkOffset[1];
 			pSaveData->vecLandmarkOffset[2] = landmarkOrigin[2] - pSaveData->vecLandmarkOffset[2];
 
-			if (!Q_strcmp(currentLevelData.levelList[i].mapName, pOldLevel))
-				flags |= FENTTABLE_PLAYER;
-
 			index = -1;
 			while (1)
 			{
@@ -2284,7 +2298,7 @@ void PlayerStateName(client_t *cl, char *name, int size)
 {
 	char key[64];
 
-	if (cl->network_userid.m_SteamID)
+	if (cl->network_userid.m_SteamID && sv_lan.value == 0.0f)
 		Q_snprintf(key, sizeof(key), "%llu", (unsigned long long)cl->network_userid.m_SteamID);
 	else
 	{
@@ -2299,8 +2313,9 @@ void PlayerStateName(client_t *cl, char *name, int size)
 	COM_FixSlashes(name);
 }
 
-qboolean SavePlayerState(client_t *cl)
+qboolean SavePlayerState(client_t *cl, const char *pNextLevel, const char *pLandmarkName, const vec_t *landmarkOrigin)
 {
+	LEVELLIST transition;
 	char name[MAX_PATH];
 	int i;
 	edict_t *pent;
@@ -2319,10 +2334,20 @@ qboolean SavePlayerState(client_t *cl)
 	header.version = build_number();
 	header.entityCount = pSaveData->tableCount;
 	header.time = g_psv.time;
-	Q_strlcpy(header.mapName, g_psv.name);
+	Q_strlcpy(header.mapName, pNextLevel ? pNextLevel : g_psv.name);
+	header.connectionCount = pNextLevel ? 1 : 0;
 	pSaveData->time = 0.0f;
 	gEntityInterface.pfnSaveWriteFields(pSaveData, "Save Header", &header, gSaveHeaderDescription, ARRAYSIZE(gSaveHeaderDescription));
 	pSaveData->time = header.time;
+
+	if (pNextLevel)
+	{
+		Q_memset(&transition, 0, sizeof(transition));
+		Q_strlcpy(transition.mapName, pNextLevel);
+		Q_strlcpy(transition.landmarkName, pLandmarkName);
+		VectorCopy(landmarkOrigin, transition.vecLandmarkOrigin);
+		gEntityInterface.pfnSaveWriteFields(pSaveData, "ADJACENCY", &transition, gAdjacencyDescription, ARRAYSIZE(gAdjacencyDescription));
+	}
 
 	for (i = 0; i < g_psv.num_edicts; i++)
 	{
@@ -2378,12 +2403,14 @@ qboolean RestorePlayerState(client_t *cl)
 		if (!Q_stricmp(header.mapName, g_psv.name))
 		{
 			pSaveData->time = g_psv.time;
-			for (i = 0; i < pSaveData->tableCount; i++)
+			if (pSaveData->connectionCount == 1)
 			{
-				if (pSaveData->pTable[i].flags & FENTTABLE_PLAYER)
-					pSaveData->pTable[i].id = NUM_FOR_EDICT(cl->edict);
+				edict_t *pLandmark = FindEntityByString(NULL, "targetname", pSaveData->levelList[0].landmarkName);
+				if (pLandmark && NUM_FOR_EDICT(pLandmark))
+					VectorSubtract(pLandmark->v.origin, pSaveData->levelList[0].vecLandmarkOrigin, pSaveData->vecLandmarkOffset);
 			}
-			CreateEntityList(pSaveData, FENTTABLE_PLAYER | FENTTABLE_MOVEABLE);
+			// the player may reconnect into a different client slot
+			CreateEntityList(pSaveData, FENTTABLE_PLAYER | FENTTABLE_MOVEABLE, cl->edict);
 			restored = cl->edict->pvPrivateData != NULL;
 		}
 		SaveExit(pSaveData);
@@ -2574,6 +2601,13 @@ void Host_Changelevel2_f(void)
 
 	pSaveData = SaveGamestate();
 	RemovePlayerStates();
+	if (pSaveData)
+	{
+		vec3_t landmarkOrigin;
+		LandmarkOrigin(pSaveData, landmarkOrigin, startspot ? startspot : "");
+		for (int i = 0; i < g_psvs.maxclients; i++)
+			SavePlayerState(&g_psvs.clients[i], level, startspot ? startspot : "", landmarkOrigin);
+	}
 
 	if(g_bIsDedicatedServer) {
 		for (int i = 0; i < g_psvs.maxclients; i++)
