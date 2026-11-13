@@ -503,6 +503,12 @@ void SV_SendUserReg_api(sizebuf_t *msg)
 	SV_SendUserReg(msg, sv_gpNewUserMsgs);
 }
 
+const char *EXT_FUNC SequenceGetSentenceByIndex_api(unsigned int index)
+{
+	sentenceEntry_s *sentenceEntry = SequenceGetSentenceByIndex(index);
+	return sentenceEntry ? sentenceEntry->data : NULL;
+}
+
 CRehldsServerStatic g_RehldsServerStatic;
 CRehldsServerData g_RehldsServerData;
 CRehldsHookchains g_RehldsHookchains;
@@ -610,6 +616,7 @@ RehldsFuncs_t g_RehldsApiFuncs =
 	&GetHostFrameTime_api,
 	&GetFirstCmdFunctionHandle_api,
 	&SetServerPause,
+	&SequenceGetSentenceByIndex_api,
 };
 
 bool EXT_FUNC SV_EmitSound2_internal(edict_t *entity, IGameClient *pReceiver, int channel, const char *sample, float volume, float attenuation, int flags, int pitch, int emitFlags, const float *pOrigin)

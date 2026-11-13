@@ -1088,11 +1088,6 @@ void Sequence_ParseFile(const char *fileName, qboolean isGlobal)
 	Sequence_ParseBuffer(buffer, bufSize);
 }
 
-void Sequence_Init()
-{
-	Sequence_ParseFile("global", TRUE);
-}
-
 sequenceEntry_s *EXT_FUNC SequenceGet(const char *fileName, const char *entryName)
 {
 	// fileName is ignored, entry names are global
@@ -1119,6 +1114,20 @@ sentenceEntry_s *EXT_FUNC SequencePickSentence(const char *groupName, int pickMe
 		*picked = pick;
 
 	return sentenceEntry;
+}
+
+sentenceEntry_s *SequenceGetSentenceByIndex(unsigned int index)
+{
+	for (sentenceGroupEntry_s *groupEntry = g_sentenceGroupList; groupEntry; groupEntry = groupEntry->nextEntry)
+	{
+		for (sentenceEntry_s *sentenceEntry = groupEntry->firstSentence; sentenceEntry; sentenceEntry = sentenceEntry->nextEntry)
+		{
+			if (sentenceEntry->index == index)
+				return sentenceEntry;
+		}
+	}
+
+	return NULL;
 }
 
 void Sequence_FreeCommand(sequenceCommandLine_s *kill)
@@ -1222,6 +1231,7 @@ void Sequence_PurgeEntries(qboolean purgeGlobals)
 
 void Sequence_OnLevelLoad(const char *mapName)
 {
-	Sequence_PurgeEntries(FALSE);
+	Sequence_PurgeEntries(TRUE);
+	Sequence_ParseFile("global", TRUE);
 	Sequence_ParseFile(mapName, FALSE);
 }
