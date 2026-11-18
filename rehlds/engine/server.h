@@ -618,6 +618,7 @@ void SV_HandleRconPacket(void);
 void SV_CheckCmdTimes(void);
 void SV_CheckForRcon(void);
 qboolean SV_IsSimulating(void);
+qboolean SV_CoopWaiting(void);
 void SV_CheckMapDifferences(void);
 void SV_Frame();
 void SV_Frame_Internal();

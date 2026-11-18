@@ -418,15 +418,15 @@ qboolean SV_IsSaveRestoreGame(void)
 	return g_psvs.maxclients == 1 || coop.value != 0.0f;
 }
 
-// coop: the world waits until a human is in the game, so nothing runs (or happens) with nobody to see it
-static qboolean SV_CoopWaiting(void)
+// coop: the world waits until a player is in the game, so nothing runs (or happens) with nobody to see it
+qboolean SV_CoopWaiting(void)
 {
 	if (g_psvs.maxclients == 1 || coop.value == 0.0f)
 		return FALSE;
 	for (int i = 0; i < g_psvs.maxclients; i++)
 	{
 		client_t *cl = &g_psvs.clients[i];
-		if (cl->spawned && !cl->fakeclient && !cl->proxy)
+		if (cl->spawned && !cl->proxy)
 			return FALSE;
 	}
 	return TRUE;

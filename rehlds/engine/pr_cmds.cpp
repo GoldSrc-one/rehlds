@@ -2011,6 +2011,10 @@ edict_t *EXT_FUNC CreateFakeClient_internal(const char *netname)
 	Q_strncpy(fakeclient->name, netname, sizeof(fakeclient->name) - 1);
 	fakeclient->name[sizeof(fakeclient->name) - 1] = 0;
 
+	// the first player after a coop level transition unpauses, as a client does in SV_WriteSpawn
+	if (g_psv.loadgame && SV_CoopWaiting())
+		g_psv.paused = FALSE;
+
 	fakeclient->active = TRUE;
 	fakeclient->spawned = TRUE;
 	fakeclient->fully_connected = TRUE;
