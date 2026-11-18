@@ -992,7 +992,7 @@ bool CBaseFileSystem::PreparePackFile(CSearchPath &packfile, int64_t offsetofpac
 		}
 
 		FS_fseek(packfile.m_hPackFile->m_pFile, packfile.m_hPackFile->m_nStartOffset + header.dirofs + offsetofpackinmetafile, FILESYSTEM_SEEK_HEAD);
-		Read(newfiles, header.dirlen, packfile.m_hPackFile->m_pFile);
+		FS_fread(newfiles, 1, header.dirlen, packfile.m_hPackFile->m_pFile);
 
 		for (int i = 0; i < numpackfiles; i++)
 		{
@@ -1042,7 +1042,7 @@ bool CBaseFileSystem::Prepare64BitPackFile(CSearchPath &packfile, int64_t offset
 		}
 
 		FS_fseek(packfile.m_hPackFile->m_pFile, packfile.m_hPackFile->m_nStartOffset + header.dirofs + offsetofpackinmetafile, FILESYSTEM_SEEK_HEAD);
-		Read(newfiles, header.dirlen, packfile.m_hPackFile->m_pFile);
+		FS_fread(newfiles, 1, header.dirlen, packfile.m_hPackFile->m_pFile);
 
 		for (int i = 0; i < numpackfiles; i++)
 		{
