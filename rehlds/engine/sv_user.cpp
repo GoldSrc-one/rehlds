@@ -355,7 +355,8 @@ void SV_SendConsistencyList(sizebuf_t *msg)
 
 	for (int i = 0; i < g_psv.num_resources; i++, r++)
 	{
-		if (r && (r->ucFlags & RES_CHECKFILE) != 0)
+		// the deferred are sent in a later list (see SV_SendResources_internal), the client wouldn't find them yet
+		if (r && (r->ucFlags & RES_CHECKFILE) != 0 && !SV_IsDeferredResource(r))
 		{
 			MSG_WriteBits(1, 1);
 			delta = i - lastcheck;

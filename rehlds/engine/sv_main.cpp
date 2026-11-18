@@ -1246,14 +1246,83 @@ void SV_SendResources(sizebuf_t *msg)
 	g_RehldsHookchains.m_SV_SendResources.callChain(SV_SendResources_internal, msg);
 }
 
-void EXT_FUNC SV_SendResources_internal(sizebuf_t *msg)
+// Moves the deferred resources behind the others, otherwise keeping the order; returns the number of the others
+static int SV_PartitionDeferredResources(resource_t *resources)
+{
+	static resource_t deferred[BIT(RESOURCE_INDEX_BITS)];
+	int numOthers = 0;
+	int numDeferred = 0;
+
+	for (int i = 0; i < g_psv.num_resources; i++)
+	{
+		if (SV_IsDeferredResource(&resources[i]))
+			deferred[numDeferred++] = resources[i];
+		else
+			resources[numOthers++] = resources[i];
+	}
+
+	Q_memcpy(&resources[numOthers], deferred, numDeferred * sizeof(resource_t));
+	return numOthers;
+}
+
+static void SV_WriteResource(resource_t *r)
 {
 	unsigned char nullbuffer[32];
 	Q_memset(nullbuffer, 0, sizeof(nullbuffer));
 
-	MSG_WriteByte(msg, svc_resourcerequest);
-	MSG_WriteLong(msg, g_psvs.spawncount);
-	MSG_WriteLong(msg, 0);
+	//I've changed MAX_MODELS and MAX_SOUNDS to 1024, so I better check that the clients will not know about that!
+	if((r->type == resourcetype_t::t_model || r->type == resourcetype_t::t_sound) && r->nIndex >= 512) {
+		Sys_Error("Sending a %s with index %s (must be < 512)!\n", r->type == resourcetype_t::t_model ? "model" : "sound");
+		return;
+	}
+
+	MSG_WriteBits(r->type, 4);
+	MSG_WriteBitString(r->szFileName);
+	MSG_WriteBits(r->nIndex, RESOURCE_INDEX_BITS);
+	MSG_WriteBits(r->nDownloadSize, 24);
+	MSG_WriteBits(r->ucFlags & (RES_WASMISSING | RES_FATALIFMISSING), 3);
+
+	if (r->ucFlags & RES_CUSTOM)
+	{
+		MSG_WriteBitData(r->rgucMD5_hash, sizeof(r->rgucMD5_hash));
+	}
+
+	if (!Q_memcmp(r->rguc_reserved, nullbuffer, sizeof(r->rguc_reserved)))
+	{
+		MSG_WriteBits(0, 1);
+	}
+	else
+	{
+		MSG_WriteBits(1, 1);
+		MSG_WriteBitData(r->rguc_reserved, sizeof(r->rguc_reserved));
+	}
+}
+
+void EXT_FUNC SV_SendResources_internal(sizebuf_t *msg)
+{
+#ifdef REHLDS_FIXES
+	resource_t *resources = g_rehlds_sv.resources;
+#else // REHLDS_FIXES
+	resource_t *resources = g_psv.resourcelist;
+#endif
+
+	// The whole list may not fit into one message (the client can't take more than 64k either), so it's sent in two
+	// passes: the first sendres gets everything but the optional generic resources (SV_IsDeferredResource), then
+	// the first spawn sends those (see SV_Spawn_f_internal) and the client, done with downloading, registers its
+	// resources and spawns again. The fatal generics (e.g. the map's wads) stay in the first pass, the client
+	// loads the map when it registers the first time. The deferred go last, so the client's list positions match
+	// the server indices that the consistency list refers to.
+	int numOthers = SV_PartitionDeferredResources(resources);
+	bool deferredPass = host_client->m_sendrescount >= 2;
+	int first = deferredPass ? numOthers : 0;
+	int count = deferredPass ? g_psv.num_resources - numOthers : numOthers;
+
+	if (!deferredPass)
+	{
+		MSG_WriteByte(msg, svc_resourcerequest);
+		MSG_WriteLong(msg, g_psvs.spawncount);
+		MSG_WriteLong(msg, 0);
+	}
 
 	if (sv_downloadurl.string && sv_downloadurl.string[0] != 0 && Q_strlen(sv_downloadurl.string) < 129)
 	{
@@ -1263,44 +1332,25 @@ void EXT_FUNC SV_SendResources_internal(sizebuf_t *msg)
 
 	MSG_WriteByte(msg, svc_resourcelist);
 	MSG_StartBitWriting(msg);
-	MSG_WriteBits(g_psv.num_resources, RESOURCE_INDEX_BITS);
+	MSG_WriteBits(count, RESOURCE_INDEX_BITS);
 
-#ifdef REHLDS_FIXES
-	resource_t *r = g_rehlds_sv.resources;
-#else // REHLDS_FIXES
-	resource_t *r = g_psv.resourcelist;
-#endif
-	for (int i = 0; i < g_psv.num_resources; i++, r++)
+	for (int i = first; i < first + count; i++)
+		SV_WriteResource(&resources[i]);
+
+	if (deferredPass)
 	{
-		//I've changed MAX_MODELS and MAX_SOUNDS to 1024, so I better check that the clients will not know about that!
-		if((r->type == resourcetype_t::t_model || r->type == resourcetype_t::t_sound) && r->nIndex >= 512) {
-			Sys_Error("Sending a %s with index %s (must be < 512)!\n", r->type == resourcetype_t::t_model ? "model" : "sound");
-			return;
-		}
+		// the client has already answered the consistency list of the first pass
+		MSG_WriteBits(0, 1);
+	}
+	else
+	{
+		SV_SendConsistencyList(msg);
 
-		MSG_WriteBits(r->type, 4);
-		MSG_WriteBitString(r->szFileName);
-		MSG_WriteBits(r->nIndex, RESOURCE_INDEX_BITS);
-		MSG_WriteBits(r->nDownloadSize, 24);
-		MSG_WriteBits(r->ucFlags & (RES_WASMISSING | RES_FATALIFMISSING), 3);
-
-		if (r->ucFlags & RES_CUSTOM)
-		{
-			MSG_WriteBitData(r->rgucMD5_hash, sizeof(r->rgucMD5_hash));
-		}
-
-		if (!Q_memcmp(r->rguc_reserved, nullbuffer, sizeof(r->rguc_reserved)))
-		{
-			MSG_WriteBits(0, 1);
-		}
-		else
-		{
-			MSG_WriteBits(1, 1);
-			MSG_WriteBitData(r->rguc_reserved, sizeof(r->rguc_reserved));
-		}
+		// nothing for the second pass
+		if (numOthers == g_psv.num_resources)
+			host_client->m_sendrescount = 2;
 	}
 
-	SV_SendConsistencyList(msg);
 	MSG_EndBitWriting(msg);
 }
 
@@ -1715,6 +1765,25 @@ void EXT_FUNC SV_Spawn_f_internal(void)
 			return;
 		}
 #endif // REHLDS_FIXES
+
+		// the second pass of the resource list (see SV_SendResources_internal), the client spawns again after it
+		if (host_client->m_sendrescount == 1)
+		{
+			// The first pass may have used up the client's HTTP download of this map.
+			// httpstop resets it, then the client asks for the second pass itself.
+			CGameClient *gameClient = g_GameClients[host_client - g_psvs.clients];
+			if (sv_downloadurl.string && sv_downloadurl.string[0] && gameClient->GetHTTPResetSpawncount() != g_psvs.spawncount)
+			{
+				gameClient->SetHTTPResetSpawncount(g_psvs.spawncount);
+				MSG_WriteByte(&host_client->netchan.message, svc_stufftext);
+				MSG_WriteString(&host_client->netchan.message, "httpstop\ncmd sendres\n");
+			}
+			else
+			{
+				SV_SendRes_f();
+			}
+			return;
+		}
 
 		SZ_Write(&msg, g_psv.signon.data, g_psv.signon.cursize);
 		SV_WriteSpawn(&msg);
@@ -2464,6 +2533,8 @@ void EXT_FUNC SV_ConnectClient_internal(void)
 	{
 		if (!SV_FindEmptySlot(&adr, &nClientSlot, &client))
 			return;
+
+		g_GameClients[nClientSlot]->SetHTTPResetSpawncount(0);
 	}
 
 	if (!SV_CheckIPConnectionReuse(&adr))

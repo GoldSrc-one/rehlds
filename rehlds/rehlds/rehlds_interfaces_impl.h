@@ -82,6 +82,9 @@ private:
 	// and client is not yet initialized ScoreBoard which leads to memory corruption in the client.
 	bool m_bSpawnedOnce;
 
+	// when was the last httpstop sent
+	int m_httpResetSpawncount;
+
 #ifdef REHLDS_FIXES
 	double m_localGameTimeBase;
 #endif
@@ -261,6 +264,8 @@ public:
 public:
 	bool GetSpawnedOnce() const { return m_bSpawnedOnce; }
 	void SetSpawnedOnce(bool spawned) { m_bSpawnedOnce = spawned; }
+	int GetHTTPResetSpawncount() const { return m_httpResetSpawncount; }
+	void SetHTTPResetSpawncount(int spawncount) { m_httpResetSpawncount = spawncount; }
 #ifdef REHLDS_FIXES
 	uint8_t* GetExtendedMessageBuffer() { return m_NetChan.GetExtendedMessageBuffer(); };
 #endif
