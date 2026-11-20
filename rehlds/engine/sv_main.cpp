@@ -1265,6 +1265,20 @@ static int SV_PartitionDeferredResources(resource_t *resources)
 	return numOthers;
 }
 
+//counts the number of bits for given resource
+static int SV_ResourceBits(const resource_t *r)
+{
+	unsigned char nullbuffer[32];
+	Q_memset(nullbuffer, 0, sizeof(nullbuffer));
+
+	int bits = 4 + (Q_strlen(r->szFileName) + 1) * 8 + RESOURCE_INDEX_BITS + 24 + 3 + 1;
+	if (r->ucFlags & RES_CUSTOM)
+		bits += sizeof(r->rgucMD5_hash) * 8;
+	if (Q_memcmp(r->rguc_reserved, nullbuffer, sizeof(r->rguc_reserved)))
+		bits += sizeof(r->rguc_reserved) * 8;
+	return bits;
+}
+
 static void SV_WriteResource(resource_t *r)
 {
 	unsigned char nullbuffer[32];
@@ -1306,23 +1320,18 @@ void EXT_FUNC SV_SendResources_internal(sizebuf_t *msg)
 	resource_t *resources = g_psv.resourcelist;
 #endif
 
-	// The whole list may not fit into one message (the client can't take more than 64k either), so it's sent in two
-	// passes: the first sendres gets everything but the optional generic resources (SV_IsDeferredResource), then
-	// the first spawn sends those (see SV_Spawn_f_internal) and the client, done with downloading, registers its
-	// resources and spawns again. The fatal generics (e.g. the map's wads) stay in the first pass, the client
-	// loads the map when it registers the first time. The deferred go last, so the client's list positions match
-	// the server indices that the consistency list refers to.
+	// The whole list may not fit into one message (the client can't take more than 64k either), so it's sent in
+	// phases. Every phase is a whole new signon: the list has all the other resources and as many of the optional
+	// generic resources (SV_IsDeferredResource) as fit, then if some optional are left, the client's spawn starts
+	// the next phase with a new serverinfo instead (see SV_Spawn_f_internal).
 	int numOthers = SV_PartitionDeferredResources(resources);
-	bool deferredPass = host_client->m_sendrescount >= 2;
-	int first = deferredPass ? numOthers : 0;
-	int count = deferredPass ? g_psv.num_resources - numOthers : numOthers;
 
-	if (!deferredPass)
-	{
-		MSG_WriteByte(msg, svc_resourcerequest);
-		MSG_WriteLong(msg, g_psvs.spawncount);
-		MSG_WriteLong(msg, 0);
-	}
+	CGameClient *gameClient = g_GameClients[host_client - g_psvs.clients];
+	int first = clamp(gameClient->GetResourcePhase(), numOthers, g_psv.num_resources);
+
+	MSG_WriteByte(msg, svc_resourcerequest);
+	MSG_WriteLong(msg, g_psvs.spawncount);
+	MSG_WriteLong(msg, 0);
 
 	if (sv_downloadurl.string && sv_downloadurl.string[0] != 0 && Q_strlen(sv_downloadurl.string) < 129)
 	{
@@ -1331,26 +1340,34 @@ void EXT_FUNC SV_SendResources_internal(sizebuf_t *msg)
 	}
 
 	MSG_WriteByte(msg, svc_resourcelist);
-	MSG_StartBitWriting(msg);
-	MSG_WriteBits(count, RESOURCE_INDEX_BITS);
 
-	for (int i = first; i < first + count; i++)
+	// The client answers the list with a "dlfile <name>" command for every file it's missing (not over HTTP)
+	// In a 64k buffer that crashes the GoldSrc client when it overflows.
+	// Count the dlfile size in SV_ResourceBits if that ever happens.
+	// Until then we will use the full budget
+	int budget = (msg->maxsize - msg->cursize) * 8 - 32 - RESOURCE_INDEX_BITS - (2 + 12 * numOthers); // bit writer flushes 32-bit words, count, consistency list
+	for (int i = 0; i < numOthers; i++)
+		budget -= SV_ResourceBits(&resources[i]);
+
+	int end = first;
+	while (end < g_psv.num_resources && (budget -= SV_ResourceBits(&resources[end])) >= 0)
+		end++;
+
+	// no room for any of the optional left, the client goes without them
+	if (end == first && end < g_psv.num_resources)
+		Con_DPrintf("%s: no room for %d optional resources\n", __func__, g_psv.num_resources - end);
+
+	gameClient->SetNextResourcePhase(end > first && end < g_psv.num_resources ? end : 0);
+
+	MSG_StartBitWriting(msg);
+	MSG_WriteBits(numOthers + end - first, RESOURCE_INDEX_BITS);
+
+	for (int i = 0; i < numOthers; i++)
+		SV_WriteResource(&resources[i]);
+	for (int i = first; i < end; i++)
 		SV_WriteResource(&resources[i]);
 
-	if (deferredPass)
-	{
-		// the client has already answered the consistency list of the first pass
-		MSG_WriteBits(0, 1);
-	}
-	else
-	{
-		SV_SendConsistencyList(msg);
-
-		// nothing for the second pass
-		if (numOthers == g_psv.num_resources)
-			host_client->m_sendrescount = 2;
-	}
-
+	SV_SendConsistencyList(msg);
 	MSG_EndBitWriting(msg);
 }
 
@@ -1766,21 +1783,23 @@ void EXT_FUNC SV_Spawn_f_internal(void)
 		}
 #endif // REHLDS_FIXES
 
-		// the second pass of the resource list (see SV_SendResources_internal), the client spawns again after it
-		if (host_client->m_sendrescount == 1)
+		// the next phase of the resource list (see SV_SendResources_internal), the client gets a new serverinfo
+		CGameClient *gameClient = g_GameClients[host_client - g_psvs.clients];
+		if (gameClient->GetNextResourcePhase())
 		{
-			// The first pass may have used up the client's HTTP download of this map.
-			// httpstop resets it, then the client asks for the second pass itself.
-			CGameClient *gameClient = g_GameClients[host_client - g_psvs.clients];
-			if (sv_downloadurl.string && sv_downloadurl.string[0] && gameClient->GetHTTPResetSpawncount() != g_psvs.spawncount)
+			gameClient->SetResourcePhase(gameClient->GetNextResourcePhase());
+			host_client->m_bSentNewResponse = FALSE;
+
+			// The previous phase may have used up the client's HTTP download of this map.
+			// httpstop resets it, then the client asks for the next phase itself.
+			if (sv_downloadurl.string && sv_downloadurl.string[0])
 			{
-				gameClient->SetHTTPResetSpawncount(g_psvs.spawncount);
 				MSG_WriteByte(&host_client->netchan.message, svc_stufftext);
-				MSG_WriteString(&host_client->netchan.message, "httpstop\ncmd sendres\n");
+				MSG_WriteString(&host_client->netchan.message, "httpstop\ncmd new\n");
 			}
 			else
 			{
-				SV_SendRes_f();
+				SV_New_f();
 			}
 			return;
 		}
@@ -2533,8 +2552,6 @@ void EXT_FUNC SV_ConnectClient_internal(void)
 	{
 		if (!SV_FindEmptySlot(&adr, &nClientSlot, &client))
 			return;
-
-		g_GameClients[nClientSlot]->SetHTTPResetSpawncount(0);
 	}
 
 	if (!SV_CheckIPConnectionReuse(&adr))
@@ -2542,6 +2559,7 @@ void EXT_FUNC SV_ConnectClient_internal(void)
 
 	host_client = client;
 	host_client->m_sock = net_sock;
+	g_GameClients[nClientSlot]->ResetResourcePhase();
 	client->userid = g_userid++;
 	if (nAuthProtocol == 3)
 	{
@@ -7866,6 +7884,7 @@ void SV_InactivateClients(void)
 			cl->fully_connected = FALSE;
 			cl->hasusrmsgs = FALSE;
 			cl->m_bSentNewResponse = FALSE;
+			g_GameClients[cl - g_psvs.clients]->ResetResourcePhase();
 
 			SZ_Clear(&cl->netchan.message);
 			SZ_Clear(&cl->datagram);

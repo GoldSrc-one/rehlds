@@ -82,8 +82,10 @@ private:
 	// and client is not yet initialized ScoreBoard which leads to memory corruption in the client.
 	bool m_bSpawnedOnce;
 
-	// when was the last httpstop sent
-	int m_httpResetSpawncount;
+	// the first optional resource of the resource list phase being sent and of the next one, 0 for the first phase
+	// and for no next phase (see SV_SendResources_internal)
+	int m_resourcePhase;
+	int m_nextResourcePhase;
 
 #ifdef REHLDS_FIXES
 	double m_localGameTimeBase;
@@ -264,8 +266,11 @@ public:
 public:
 	bool GetSpawnedOnce() const { return m_bSpawnedOnce; }
 	void SetSpawnedOnce(bool spawned) { m_bSpawnedOnce = spawned; }
-	int GetHTTPResetSpawncount() const { return m_httpResetSpawncount; }
-	void SetHTTPResetSpawncount(int spawncount) { m_httpResetSpawncount = spawncount; }
+	int GetResourcePhase() const { return m_resourcePhase; }
+	void SetResourcePhase(int first) { m_resourcePhase = first; }
+	int GetNextResourcePhase() const { return m_nextResourcePhase; }
+	void SetNextResourcePhase(int first) { m_nextResourcePhase = first; }
+	void ResetResourcePhase() { m_resourcePhase = m_nextResourcePhase = 0; }
 #ifdef REHLDS_FIXES
 	uint8_t* GetExtendedMessageBuffer() { return m_NetChan.GetExtendedMessageBuffer(); };
 #endif
