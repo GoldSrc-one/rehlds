@@ -590,6 +590,7 @@ void SV_ActivateServer(int runPhysics);
 void SV_ActivateServer_internal(int runPhysics);
 void SV_ServerShutdown(void);
 int SV_SpawnServer(qboolean bIsDemo, char *server, char *startspot);
+int SV_SpawnServer_internal(qboolean bIsDemo, char *server, char *startspot);
 void SV_LoadEntities(void);
 void SV_LoadEntities_internal(void);
 void SV_ClearEntities(void);

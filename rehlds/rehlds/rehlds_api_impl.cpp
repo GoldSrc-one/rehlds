@@ -968,6 +968,10 @@ IRehldsHookRegistry_SV_HullForStudioModel* CRehldsHookchains::SV_HullForStudioMo
 	return &m_SV_HullForStudioModel;
 }
 
+IRehldsHookRegistry_SV_SpawnServer* CRehldsHookchains::SV_SpawnServer() {
+	return &m_SV_SpawnServer;
+}
+
 int EXT_FUNC CRehldsApi::GetMajorVersion()
 {
 	return REHLDS_API_VERSION_MAJOR;

@@ -39,7 +39,7 @@
 #include "pr_dlls.h"
 
 #define REHLDS_API_VERSION_MAJOR 3
-#define REHLDS_API_VERSION_MINOR 18
+#define REHLDS_API_VERSION_MINOR 19
 
 //Steam_NotifyClientConnect hook
 typedef IHookChain<qboolean, IGameClient*, const void*, unsigned int> IRehldsHook_Steam_NotifyClientConnect;
@@ -289,6 +289,10 @@ typedef IHookChainRegistry<qboolean, IGameClient*> IRehldsHookRegistry_SV_SendCl
 typedef IHookChain<hull_t *, const edict_t *, const vec_t *, const vec_t *, vec_t *, int *> IRehldsHook_SV_HullForStudioModel;
 typedef IHookChainRegistry<hull_t *, const edict_t *, const vec_t *, const vec_t *, vec_t *, int *> IRehldsHookRegistry_SV_HullForStudioModel;
 
+//SV_SpawnServer hook: runs before any entity is loaded, for both fresh maps and LoadGamestate restores
+typedef IHookChain<int, qboolean, char *, char *> IRehldsHook_SV_SpawnServer;
+typedef IHookChainRegistry<int, qboolean, char *, char *> IRehldsHookRegistry_SV_SpawnServer;
+
 class IRehldsHookchains {
 public:
 	virtual ~IRehldsHookchains() { }
@@ -355,6 +359,7 @@ public:
 	virtual IRehldsHookRegistry_SV_WriteBaselineMessage* SV_WriteBaselineMessage() = 0;
 	virtual IRehldsHookRegistry_SV_SendClientDatagram* SV_SendClientDatagram() = 0;
 	virtual IRehldsHookRegistry_SV_HullForStudioModel* SV_HullForStudioModel() = 0;
+	virtual IRehldsHookRegistry_SV_SpawnServer* SV_SpawnServer() = 0;
 };
 
 struct RehldsFuncs_t {

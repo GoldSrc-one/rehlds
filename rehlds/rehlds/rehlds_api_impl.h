@@ -282,6 +282,10 @@ typedef IHookChainRegistryImpl<qboolean, IGameClient*> CRehldsHookRegistry_SV_Se
 typedef IHookChainImpl<hull_t *, const edict_t *, const vec_t *, const vec_t *, vec_t *, int *> CRehldsHook_SV_HullForStudioModel;
 typedef IHookChainRegistryImpl<hull_t *, const edict_t *, const vec_t *, const vec_t *, vec_t *, int *> CRehldsHookRegistry_SV_HullForStudioModel;
 
+//SV_SpawnServer hook
+typedef IHookChainImpl<int, qboolean, char *, char *> CRehldsHook_SV_SpawnServer;
+typedef IHookChainRegistryImpl<int, qboolean, char *, char *> CRehldsHookRegistry_SV_SpawnServer;
+
 class CRehldsHookchains : public IRehldsHookchains {
 public:
 	CRehldsHookRegistry_Steam_NotifyClientConnect m_Steam_NotifyClientConnect;
@@ -346,6 +350,7 @@ public:
 	CRehldsHookRegistry_SV_WriteBaselineMessage m_SV_WriteBaselineMessage;
 	CRehldsHookRegistry_SV_SendClientDatagram m_SV_SendClientDatagram;
 	CRehldsHookRegistry_SV_HullForStudioModel m_SV_HullForStudioModel;
+	CRehldsHookRegistry_SV_SpawnServer m_SV_SpawnServer;
 
 public:
 	EXT_FUNC virtual IRehldsHookRegistry_Steam_NotifyClientConnect* Steam_NotifyClientConnect();
@@ -410,6 +415,7 @@ public:
 	EXT_FUNC virtual IRehldsHookRegistry_SV_WriteBaselineMessage* SV_WriteBaselineMessage();
 	EXT_FUNC virtual IRehldsHookRegistry_SV_SendClientDatagram* SV_SendClientDatagram();
 	EXT_FUNC virtual IRehldsHookRegistry_SV_HullForStudioModel* SV_HullForStudioModel();
+	EXT_FUNC virtual IRehldsHookRegistry_SV_SpawnServer* SV_SpawnServer();
 };
 
 extern CRehldsHookchains g_RehldsHookchains;
