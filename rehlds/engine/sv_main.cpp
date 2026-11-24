@@ -6423,6 +6423,11 @@ void SV_ServerShutdown(void)
 
 int SV_SpawnServer(qboolean bIsDemo, char *server, char *startspot)
 {
+	return g_RehldsHookchains.m_SV_SpawnServer.callChain(SV_SpawnServer_internal, bIsDemo, server, startspot);
+}
+
+int EXT_FUNC SV_SpawnServer_internal(qboolean bIsDemo, char *server, char *startspot)
+{
 	client_t *cl;
 	edict_t *ent;
 	int i;
