@@ -2324,7 +2324,7 @@ qboolean SavePlayerState(client_t *cl, const char *pNextLevel, const char *pLand
 	SAVE_HEADER header;
 	SAVERESTOREDATA *pSaveData;
 
-	if (cl->fakeclient || !(cl->active || cl->connected) || !pPlayer || !pPlayer->pvPrivateData)
+	if (cl->fakeclient || !cl->active || !pPlayer || !pPlayer->pvPrivateData)
 		return FALSE;
 
 	FS_CreateDirHierarchy(Host_SaveGameDirectory(), "GAMECONFIG");

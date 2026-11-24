@@ -1505,12 +1505,10 @@ void SV_WriteSpawn(sizebuf_t *msg)
 
 	qboolean hasPlayer = FALSE;
 	if (SV_IsSaveRestoreGame() && !host_client->proxy)
-	{
-		if (g_GameClients[host_client - g_psvs.clients]->GetSpawnedOnce() && sv_player->pvPrivateData)
-			hasPlayer = TRUE;
-		else
-			hasPlayer = RestorePlayerState(host_client);
-	}
+		hasPlayer = RestorePlayerState(host_client);
+
+	if (hasPlayer)
+		sv_player->v.netname = host_client->name - pr_strings;
 
 	if (!hasPlayer)
 	{
@@ -1675,6 +1673,9 @@ void SV_New_f(void)
 	// If the client was connected, tell the game dll to disconnect him/her.
 	if ((host_client->active || host_client->spawned) && ent)
 	{
+		if (SV_IsSaveRestoreGame() && g_psv.active)
+			SavePlayerState(host_client, NULL, NULL, NULL);
+
 		gEntityInterface.pfnClientDisconnect(ent);
 	}
 
