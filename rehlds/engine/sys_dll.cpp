@@ -702,8 +702,9 @@ void LoadFunctionTable(extensiondll_t* pDll) {
 		pDll->functionTable = (functiontable_t*)Mem_Calloc(pDll->functionCount, sizeof(functiontable_t));
 		auto functions = (uint32*)(module.base + exportDirectory->AddressOfFunctions);
 		auto names = (const char**)(module.base + exportDirectory->AddressOfNames);
+		auto ordinals = (uint16*)(module.base + exportDirectory->AddressOfNameOrdinals);
 		for(int i = 0; i < pDll->functionCount; i++) {
-			pDll->functionTable[i].pFunction = module.base + functions[i];
+			pDll->functionTable[i].pFunction = module.base + functions[ordinals[i]];
 			pDll->functionTable[i].pFunctionName = module.base + names[i];
 		}
 	}
