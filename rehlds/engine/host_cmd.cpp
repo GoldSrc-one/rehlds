@@ -884,6 +884,8 @@ void Host_Ping_f(void)
 	}
 }
 
+static void Host_ClearCoopSaves(void);
+
 void Host_Map(qboolean bIsDemo, char *mapstring, char *mapName, qboolean loadGame)
 {
 	int i;
@@ -894,6 +896,7 @@ void Host_Map(qboolean bIsDemo, char *mapstring, char *mapName, qboolean loadGam
 	if (!loadGame)
 	{
 		Host_ClearGameState();
+		Host_ClearCoopSaves();
 		SV_InactivateClients();
 		g_psvs.serverflags = 0;
 	}
@@ -1099,6 +1102,12 @@ void Host_Changelevel_f(void)
 
 	SCR_BeginLoadingPlaque(FALSE);
 	S_StopAllSounds(1);
+	if (coop.value != 0.0f)
+	{
+		Host_ClearGameState();
+		Host_ClearCoopSaves();
+		Cvar_Set("HostMap", _level);
+	}
 	SV_InactivateClients();
 	SV_ServerShutdown();
 	SV_SpawnServer(FALSE, _level, startspot);
@@ -2519,13 +2528,13 @@ int DirectoryCount(const char *pPath)
 	return count;
 }
 
-void Host_ClearSaveDirectory(void)
+static void ClearSaveFiles(const char *pattern)
 {
 	char szName[MAX_PATH];
 	const char *pfn;
 
 	Q_snprintf(szName, sizeof(szName), "%s", Host_SaveGameDirectory());
-	Q_strncat(szName, "*.HL?", sizeof(szName) - Q_strlen(szName) - 1);
+	Q_strncat(szName, pattern, sizeof(szName) - Q_strlen(szName) - 1);
 	COM_FixSlashes(szName);
 
 	if (Sys_FindFirstPathID(szName, "GAMECONFIG") != NULL)
@@ -2534,7 +2543,7 @@ void Host_ClearSaveDirectory(void)
 		Q_snprintf(szName, sizeof(szName), "%s", Host_SaveGameDirectory());
 		COM_FixSlashes(szName);
 		FS_CreateDirHierarchy(szName, "GAMECONFIG");
-		Q_strncat(szName, "*.HL?", sizeof(szName) - Q_strlen(szName) - 1);
+		Q_strncat(szName, pattern, sizeof(szName) - Q_strlen(szName) - 1);
 
 		for (pfn = Sys_FindFirstPathID(szName, "GAMECONFIG"); pfn; pfn = Sys_FindNext(NULL))
 		{
@@ -2543,6 +2552,17 @@ void Host_ClearSaveDirectory(void)
 		}
 	}
 	Sys_FindClose();
+}
+
+void Host_ClearSaveDirectory(void)
+{
+	ClearSaveFiles("*.HL?");
+}
+
+static void Host_ClearCoopSaves(void)
+{
+	if (coop.value != 0.0f)
+		ClearSaveFiles("*.sav");
 }
 
 void Host_ClearGameState(void)
