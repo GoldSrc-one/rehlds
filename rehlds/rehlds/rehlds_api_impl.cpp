@@ -668,7 +668,7 @@ bool EXT_FUNC SV_EmitSound2_internal(edict_t *entity, IGameClient *pReceiver, in
 	if (bSendPAS && receiver->edict != entity) // if the sound for myself, then do not check PAS.
 	{
 		int leafnum = SV_PointLeafnum(origin);
-		if (!SV_ValidClientMulticast(receiver, leafnum, MSG_FL_PAS))
+		if (!SV_ValidClientMulticast(receiver, leafnum, MSG_FL_PAS, origin))
 			return false;
 
 		pBuffer = &receiver->datagram;

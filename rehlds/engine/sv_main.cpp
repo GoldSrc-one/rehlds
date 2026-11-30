@@ -915,7 +915,35 @@ void SV_AddSampleToHashedLookupTable(const char *pszSample, int iSampleIndex)
 	g_psv.sound_precache_hashedlookup[index] = iSampleIndex;
 }
 
-qboolean SV_ValidClientMulticast(client_t *client, int soundLeaf, int to)
+#ifdef REHLDS_FIXES
+static qboolean SV_FatMaskHasLeaf(const vec_t *org, mnode_t *node, qboolean pvs, int bitNumber)
+{
+	while (node->contents >= 0)
+	{
+		mplane_t *plane = node->plane;
+		float d = org[0] * plane->normal[0] + org[1] * plane->normal[1] + org[2] * plane->normal[2] - plane->dist;
+		if (d > 8.0f)
+			node = node->children[0];
+		else if (d < -8.0f)
+			node = node->children[1];
+		else
+		{
+			if (SV_FatMaskHasLeaf(org, node->children[0], pvs, bitNumber))
+				return TRUE;
+			node = node->children[1];
+		}
+	}
+
+	if (node->contents == CONTENTS_SOLID)
+		return FALSE;
+
+	int leafnum = (mleaf_t *)node - g_psv.worldmodel->leafs;
+	unsigned char *mask = pvs ? CM_LeafPVS(leafnum) : CM_LeafPAS(leafnum);
+	return (mask[bitNumber >> 3] & (1 << (bitNumber & 7))) != 0;
+}
+#endif // REHLDS_FIXES
+
+qboolean SV_ValidClientMulticast(client_t *client, int soundLeaf, int to, const vec_t *origin)
 {
 	if (Host_IsSinglePlayerGame() || client->proxy)
 	{
@@ -952,6 +980,14 @@ qboolean SV_ValidClientMulticast(client_t *client, int soundLeaf, int to)
 	}
 
 	int bitNumber = SV_PointLeafnum(client->edict->v.origin);
+#ifdef REHLDS_FIXES
+	// the solid leaf 0 has no visibility of its own, use the leafs around the origin instead
+	if (soundLeaf == 0)
+	{
+		return SV_FatMaskHasLeaf(origin, g_psv.worldmodel->nodes, destination == MSG_FL_PVS, bitNumber - 1);
+	}
+#endif // REHLDS_FIXES
+
 	if (mask[(bitNumber - 1) >> 3] & (1 << ((bitNumber - 1) & 7)))
 	{
 		return TRUE;
@@ -999,7 +1035,7 @@ void SV_Multicast(edict_t *ent, vec_t *origin, int to, qboolean reliable)
 			}
 		}
 
-		if (SV_ValidClientMulticast(client, leafnum, to))
+		if (SV_ValidClientMulticast(client, leafnum, to, origin))
 		{
 			sizebuf_t *pBuffer = &client->netchan.message;
 			if (!reliable)

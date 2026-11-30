@@ -1295,7 +1295,7 @@ void EXT_FUNC EV_Playback(int flags, const edict_t *pInvoker, unsigned short eve
 
 		if (pInvoker && !(flags & FEV_GLOBAL))
 		{
-			if (!SV_ValidClientMulticast(cl, leafnum, 4))
+			if (!SV_ValidClientMulticast(cl, leafnum, 4, event_origin))
 				continue;
 		}
 
