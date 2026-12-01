@@ -1841,6 +1841,8 @@ void EXT_FUNC SV_Spawn_f_internal(void)
 			return;
 		}
 
+		gameClient->ResetResourcePhase();
+
 		SZ_Write(&msg, g_psv.signon.data, g_psv.signon.cursize);
 		SV_WriteSpawn(&msg);
 
@@ -2596,7 +2598,8 @@ void EXT_FUNC SV_ConnectClient_internal(void)
 
 	host_client = client;
 	host_client->m_sock = net_sock;
-	g_GameClients[nClientSlot]->ResetResourcePhase();
+	if (!reconnect)
+		g_GameClients[nClientSlot]->ResetResourcePhase();
 	client->userid = g_userid++;
 	if (nAuthProtocol == 3)
 	{
