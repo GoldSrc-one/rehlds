@@ -274,17 +274,6 @@ void CSteam3Server::Activate()
 		if (gamePort == 0)
 			gamePort = (int)hostport.value;
 
-		int nAppId = GetGameAppID();
-		if (nAppId > 0 && g_pcls.state == ca_dedicated)
-		{
-			FILE* f = fopen("steam_appid.txt", "w+");
-			if (f)
-			{
-				fprintf(f, "%d\n", nAppId);
-				fclose(f);
-			}
-		}
-
 		if(num_extra_games == 0) {
 			if(!CRehldsPlatformHolder::get()->SteamGameServer_Init(unIP, 0, gamePort, 0xFFFFu, eSMode, gpszVersionString))
 				Sys_Error("Unable to initialize Steam.");
