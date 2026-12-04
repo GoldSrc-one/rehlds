@@ -79,16 +79,62 @@ jobs:
           name: win32
           path: publish/*
 
+  linux:
+    name: 'Linux'
+    runs-on: ubuntu-24.04
+    # glibc 2.36 = the Debian 12 servers; a newer distro's build needs a newer glibc
+    container: debian:bookworm-slim
+
+    steps:
+      - name: Install dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git cmake make g++-multilib
+
+      - name: Configure
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build
+        # LFS: non-LFS stat fails on 64-bit inodes; the PE mod dlls (crossplay) keep the stack only 4-byte aligned;
+        # hlds ships valve's old libstdc++.so.6 (LD_LIBRARY_PATH wins), so link ours in
+        run: |
+          FLAGS="-m32 -g -D_FILE_OFFSET_BITS=64 -mincoming-stack-boundary=2"
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DUSE_STATIC_LIBSTDC=ON -DCMAKE_C_FLAGS="$FLAGS" -DCMAKE_CXX_FLAGS="$FLAGS"
+          cmake --build build -j$(nproc)
+
+      - name: Move files
+        run: |
+          mkdir publish
+          mv build/rehlds/engine_i486.so build/rehlds/filesystem/FileSystem_Stdio/filesystem_stdio.so publish/
+          cp rehlds/lib/linux32/libsteam_api.so publish/
+
+      - name: Deploy artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux32
+          path: publish/*
+
   publish:
     name: 'Publish'
     runs-on: ubuntu-24.04
-    needs: [windows]
+    needs: [windows, linux]
 
     steps:
       - name: Deploying windows artifacts
         uses: actions/download-artifact@v4
         with:
           name: win32
+
+      - name: Deploying linux artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: linux32
+          path: linux32
 
       - name: Release artifacts
         uses: softprops/action-gh-release@v2
@@ -99,6 +145,7 @@ jobs:
           files: |
             bin/win32/*
             debug/*
+            linux32/*
 
         env:
           GITHUB_TOKEN: ${{ secrets.API_TOKEN }}
