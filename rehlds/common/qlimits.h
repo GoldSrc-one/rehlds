@@ -14,7 +14,7 @@
 
 // DATA STRUCTURE INFO
 
-#define MAX_NUM_ARGVS		50
+#define MAX_NUM_ARGVS		128
 
 // SYSTEM INFO
 #define MAX_QPATH		64		// max length of a game pathname

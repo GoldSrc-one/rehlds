@@ -55,7 +55,7 @@ extern char *szReslistsExt;
 class CDedicatedServerAPI: public IDedicatedServerAPI
 {
 private:
-	char m_OrigCmd[1024];
+	char m_OrigCmd[4096];	// matches CCommandLine::CreateCmdLine's szFull
 
 public:
 	EXT_FUNC virtual bool Init(const char *basedir, const char *cmdline, CreateInterfaceFn launcherFactory, CreateInterfaceFn filesystemFactory);
