@@ -2237,6 +2237,13 @@ void EXT_FUNC PF_MessageEnd_I(void)
 	if (gMsgEntity && (gMsgEntity->v.flags & FL_FAKECLIENT))
 		return;
 
+	if (gMsgDest == MSG_ONE_UNRELIABLE && gMsgEntity)
+	{
+		int entnum = NUM_FOR_EDICT(gMsgEntity);
+		if (entnum > 0 && entnum <= g_psvs.maxclients && !g_psvs.clients[entnum - 1].spawned)
+			return;
+	}
+
 	if (gMsgBuffer.flags & SIZEBUF_OVERFLOWED)
 		Sys_Error("%s: called, but message buffer from .dll had overflowed\n", __func__);
 
