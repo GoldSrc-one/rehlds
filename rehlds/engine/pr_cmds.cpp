@@ -121,14 +121,7 @@ void EXT_FUNC PF_setmodel_I(edict_t *e, const char *m)
 	for (; *check; i++, check++)
 #endif
 	{
-
-		//use case-sensitive names to increase performance
-#ifdef REHLDS_FIXES
-		if (!Q_strcmp(*check, m))
-#else
 		if (!Q_stricmp(*check, m))
-#endif
-
 		{
 			e->v.modelindex = i;
 			model_t *mod = g_psv.models[i];
@@ -1435,14 +1428,8 @@ int EXT_FUNC PF_precache_model_I_internal(const char *s)
 				return i;
 			}
 
-			// use case-sensitive names to increase performance
-#ifdef REHLDS_FIXES
-			if (!Q_strcmp(g_psv.model_precache[i], s))
-				return i;
-#else
 			if (!Q_stricmp(g_psv.model_precache[i], s))
 				return i;
-#endif
 		}
 		Host_Error("%s: Model '%s' failed to precache because the item count is over the %d limit.\n"
 			"Reduce the number of brush models and/or regular models in the map to correct this.", __func__,
@@ -1455,14 +1442,8 @@ int EXT_FUNC PF_precache_model_I_internal(const char *s)
 			if (!g_psv.model_precache[i])
 				continue;
 
-			// use case-sensitive names to increase performance
-#ifdef REHLDS_FIXES
-			if (!Q_strcmp(g_psv.model_precache[i], s))
-				return i;
-#else
 			if (!Q_stricmp(g_psv.model_precache[i], s))
 				return i;
-#endif
 		}
 		Host_Error("%s: '%s' Precache can only be done in spawn functions", __func__, s);
 	}

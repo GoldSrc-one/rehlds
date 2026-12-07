@@ -148,9 +148,7 @@ typedef struct server_s
 
 struct rehlds_server_t {
 	// map for sv.model_precache (for faster resolving of model index by its name)
-#if defined(REHLDS_FIXES)
-	CStringKeyStaticMap<int, 7, MAX_MODELS * 2> modelsMap; // case-sensitive keys for better performance
-#elif defined(REHLDS_OPT_PEDANTIC)
+#if defined(REHLDS_FIXES) || defined(REHLDS_OPT_PEDANTIC)
 	CICaseStringKeyStaticMap<int, 7, MAX_MODELS * 2> modelsMap; // use case-insensitive keys to conform original engine's behavior
 #endif
 
