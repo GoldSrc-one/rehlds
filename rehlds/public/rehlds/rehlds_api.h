@@ -289,12 +289,11 @@ typedef IHookChainRegistry<qboolean, IGameClient*> IRehldsHookRegistry_SV_SendCl
 typedef IHookChain<hull_t *, const edict_t *, const vec_t *, const vec_t *, vec_t *, int *> IRehldsHook_SV_HullForStudioModel;
 typedef IHookChainRegistry<hull_t *, const edict_t *, const vec_t *, const vec_t *, vec_t *, int *> IRehldsHookRegistry_SV_HullForStudioModel;
 
-//SV_SpawnServer hook: runs before any entity is loaded, for both fresh maps and LoadGamestate restores
+//SV_SpawnServer hook
 typedef IHookChain<int, qboolean, char *, char *> IRehldsHook_SV_SpawnServer;
 typedef IHookChainRegistry<int, qboolean, char *, char *> IRehldsHookRegistry_SV_SpawnServer;
 
-//Netchan_ResolveFilePath hook: maps a file name requested for download to the path the file is opened from
-//(the client still receives it under the requested name); the default returns the name unchanged
+//Netchan_ResolveFilePath hook
 typedef IHookChain<const char *, const char *> IRehldsHook_Netchan_ResolveFilePath;
 typedef IHookChainRegistry<const char *, const char *> IRehldsHookRegistry_Netchan_ResolveFilePath;
 
