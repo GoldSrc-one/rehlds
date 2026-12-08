@@ -1314,9 +1314,9 @@ static void SV_WriteResource(resource_t *r)
 	unsigned char nullbuffer[32];
 	Q_memset(nullbuffer, 0, sizeof(nullbuffer));
 
-	//I've changed MAX_MODELS and MAX_SOUNDS to 1024, so I better check that the clients will not know about that!
+	//I've raised MAX_MODELS and MAX_SOUNDS above 512, so I better check that the clients will not know about that!
 	if((r->type == resourcetype_t::t_model || r->type == resourcetype_t::t_sound) && r->nIndex >= 512) {
-		Sys_Error("Sending a %s with index %s (must be < 512)!\n", r->type == resourcetype_t::t_model ? "model" : "sound");
+		Sys_Error("Sending a %s with index %d (must be < 512)!\n", r->type == resourcetype_t::t_model ? "model" : "sound", r->nIndex);
 		return;
 	}
 
