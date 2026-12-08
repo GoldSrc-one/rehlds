@@ -286,6 +286,10 @@ typedef IHookChainRegistryImpl<hull_t *, const edict_t *, const vec_t *, const v
 typedef IHookChainImpl<int, qboolean, char *, char *> CRehldsHook_SV_SpawnServer;
 typedef IHookChainRegistryImpl<int, qboolean, char *, char *> CRehldsHookRegistry_SV_SpawnServer;
 
+//Netchan_ResolveFilePath hook
+typedef IHookChainImpl<const char *, const char *> CRehldsHook_Netchan_ResolveFilePath;
+typedef IHookChainRegistryImpl<const char *, const char *> CRehldsHookRegistry_Netchan_ResolveFilePath;
+
 class CRehldsHookchains : public IRehldsHookchains {
 public:
 	CRehldsHookRegistry_Steam_NotifyClientConnect m_Steam_NotifyClientConnect;
@@ -351,6 +355,7 @@ public:
 	CRehldsHookRegistry_SV_SendClientDatagram m_SV_SendClientDatagram;
 	CRehldsHookRegistry_SV_HullForStudioModel m_SV_HullForStudioModel;
 	CRehldsHookRegistry_SV_SpawnServer m_SV_SpawnServer;
+	CRehldsHookRegistry_Netchan_ResolveFilePath m_Netchan_ResolveFilePath;
 
 public:
 	EXT_FUNC virtual IRehldsHookRegistry_Steam_NotifyClientConnect* Steam_NotifyClientConnect();
@@ -416,6 +421,7 @@ public:
 	EXT_FUNC virtual IRehldsHookRegistry_SV_SendClientDatagram* SV_SendClientDatagram();
 	EXT_FUNC virtual IRehldsHookRegistry_SV_HullForStudioModel* SV_HullForStudioModel();
 	EXT_FUNC virtual IRehldsHookRegistry_SV_SpawnServer* SV_SpawnServer();
+	EXT_FUNC virtual IRehldsHookRegistry_Netchan_ResolveFilePath* Netchan_ResolveFilePath();
 };
 
 extern CRehldsHookchains g_RehldsHookchains;

@@ -972,6 +972,10 @@ IRehldsHookRegistry_SV_SpawnServer* CRehldsHookchains::SV_SpawnServer() {
 	return &m_SV_SpawnServer;
 }
 
+IRehldsHookRegistry_Netchan_ResolveFilePath* CRehldsHookchains::Netchan_ResolveFilePath() {
+	return &m_Netchan_ResolveFilePath;
+}
+
 int EXT_FUNC CRehldsApi::GetMajorVersion()
 {
 	return REHLDS_API_VERSION_MAJOR;

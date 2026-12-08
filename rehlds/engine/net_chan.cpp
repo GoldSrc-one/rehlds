@@ -28,6 +28,16 @@
 
 #include "precompiled.h"
 
+const char* EXT_FUNC Netchan_ResolveFilePath_internal(const char *filename)
+{
+	return filename;
+}
+
+static const char* Netchan_ResolveFilePath(const char *filename)
+{
+	return g_RehldsHookchains.m_Netchan_ResolveFilePath.callChain(Netchan_ResolveFilePath_internal, filename);
+}
+
 int net_drop;
 char gDownloadFile[256];
 
@@ -431,7 +441,7 @@ void Netchan_Transmit(netchan_t *chan, int length, byte *data)
 					}
 					else
 					{
-						hfile = FS_Open(pbuf->filename, "rb");
+						hfile = FS_Open(Netchan_ResolveFilePath(pbuf->filename), "rb");
 					}
 					FS_Seek(hfile, pbuf->foffset, FILESYSTEM_SEEK_HEAD);
 					FS_Read(&pbuf->frag_message.data[pbuf->frag_message.cursize], pbuf->size, 1, hfile);
@@ -1211,10 +1221,10 @@ int Netchan_CreateFileFragments(qboolean server, netchan_t *chan, const char *fi
 	if (!server)
 		return Netchan_CreateFileFragments_(server, chan, filename);
 
-	if (!FS_FileExists(filename))
+	if (!FS_FileExists(Netchan_ResolveFilePath(filename)))
 		return FALSE;
 
-	unsigned int nSize = FS_FileSize(filename);
+	unsigned int nSize = FS_FileSize(Netchan_ResolveFilePath(filename));
 	if (nSize == 0 || nSize > sv_filetransfermaxsize.value)
 		return FALSE;
 
@@ -1271,12 +1281,12 @@ int Netchan_CreateFileFragments_(qboolean server, netchan_t *chan, const char *f
 
 	Q_snprintf(compressedfilename, sizeof compressedfilename, "%s.ztmp", filename);
 	compressedFileTime = FS_GetFileTime(compressedfilename);
-	if (compressedFileTime >= FS_GetFileTime(filename) && (hfile = FS_Open(compressedfilename, "rb")))
+	if (compressedFileTime >= FS_GetFileTime(Netchan_ResolveFilePath(filename)) && (hfile = FS_Open(compressedfilename, "rb")))
 	{
 		filesize = FS_Size(hfile);
 		FS_Close(hfile);
 		bCompressed = TRUE;
-		hfile = FS_Open(filename, "rb");
+		hfile = FS_Open(Netchan_ResolveFilePath(filename), "rb");
 		if (!hfile)
 		{
 			Con_Printf("Warning:  Unable to open %s for transfer\n", filename);
@@ -1293,7 +1303,7 @@ int Netchan_CreateFileFragments_(qboolean server, netchan_t *chan, const char *f
 	}
 	else
 	{
-		hfile = FS_Open(filename, "rb");
+		hfile = FS_Open(Netchan_ResolveFilePath(filename), "rb");
 		if (!hfile)
 		{
 			Con_Printf("Warning:  Unable to open %s for transfer\n", filename);
