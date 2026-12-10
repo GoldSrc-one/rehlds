@@ -68,8 +68,9 @@ uint64 CSteam3Server::GetSteamID()
 {
 	if (m_bLanOnly)
 		return CSteamID(0, k_EUniversePublic, k_EAccountTypeInvalid).ConvertToUint64();
-	else
-		return m_SteamIDGS.ConvertToUint64();
+	if (num_extra_games && net_sock >= NS_EXTRA && net_sock < NS_EXTRA + num_extra_games)
+		return CRehldsPlatformHolder::get()->SteamGameServerExtra(net_sock)->GetSteamID().ConvertToUint64();
+	return m_SteamIDGS.ConvertToUint64();
 }
 
 void CSteam3Server::OnLogonFailure(SteamServerConnectFailure_t *pLogonFailure)
