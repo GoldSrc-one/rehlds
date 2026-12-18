@@ -159,7 +159,7 @@ void FileCopy(FileHandle_t pOutput, FileHandle_t pInput, int fileSize);
 void DirectoryCopy(const char *pPath, FileHandle_t pFile);
 void DirectoryExtract(FileHandle_t pFile, int fileCount);
 int DirectoryCount(const char *pPath);
-void Host_ClearSaveDirectory(void);
+void Host_ClearSaveDirectory(bool keepPlayers = false);
 void Host_ClearGameState(void);
 void Host_Changelevel2_f(void);
 void Host_Version_f(void);

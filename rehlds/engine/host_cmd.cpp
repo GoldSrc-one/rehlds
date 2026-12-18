@@ -2554,9 +2554,13 @@ static void ClearSaveFiles(const char *pattern)
 	Sys_FindClose();
 }
 
-void Host_ClearSaveDirectory(void)
+void Host_ClearSaveDirectory(bool keepPlayers)
 {
-	ClearSaveFiles("*.HL?");
+	ClearSaveFiles("*.HL1");
+	ClearSaveFiles("*.HL2");
+	ClearSaveFiles("*.HL3");
+	if(!keepPlayers)
+		ClearSaveFiles("*.HLP");
 }
 
 static void Host_ClearCoopSaves(void)
@@ -2662,7 +2666,7 @@ void Host_Changelevel2_f(void)
 	g_psv.loadgame = TRUE;
 
 	if (newUnit && sv_newunit.value != 0.0f)
-		Host_ClearSaveDirectory();
+		Host_ClearSaveDirectory(true);
 
 	SV_ActivateServer(0);
 }
